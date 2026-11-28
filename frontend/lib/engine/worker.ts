@@ -14,6 +14,7 @@ import { resolveDepartmentBySlug } from './departments'
 import { buildFinalPrompt } from './prompt'
 import { getModel, callLLM } from './model'
 import { parseApprovalRequest } from './parse'
+import { KERNEL_ACTION, kernelDepartmentAllowed, validateKernelPlan } from '@/lib/tools/kernel-browser'
 import { logEvent } from './events'
 import { runOrcReport } from './orchestrator'
 import { log } from '@/lib/log'
@@ -227,6 +228,16 @@ export async function runWorkerTask(
   const approvalRequest = parseApprovalRequest(content)
   if (approvalRequest === 'BLOCKED') throw new Error('APPROVAL_PARSE_BLOCKED')
   if (approvalRequest) {
+    const requestedAction = normalizeToolName(approvalRequest.action_type)
+    const isKernel = requestedAction === KERNEL_ACTION
+    if (requestedAction.startsWith('KERNEL_') && !isKernel) throw new Error('Unsupported Kernel action')
+    if (isKernel) {
+      if (!kernelDepartmentAllowed(dept)) throw new Error('Department is not authorized for browser use')
+      const plan = validateKernelPlan(approvalRequest.payload)
+      approvalRequest.payload = plan
+      approvalRequest.action_label = `Browser run: ${plan.url}`
+      approvalRequest.context = `External browser action — review the exact approved plan: ${JSON.stringify(plan)}`
+    }
     // action_type is constrained to a fixed enum (see approval_queue_action_type_check).
     // Worker-issued REQUEST_APPROVAL blocks emit raw tool names like GMAIL_SEND_EMAIL,
     // which are not in the enum. Always store 'tool_call' and stash the real
@@ -241,7 +252,7 @@ export async function runWorkerTask(
       reasoning: approvalRequest.reasoning,
       payload: { ...approvalRequest.payload, __task_id: task.id, __tool_action: normalizeToolName(approvalRequest.action_type) },
       context: approvalRequest.context,
-      risk_level: 'medium',
+      risk_level: isKernel ? 'high' : 'medium',
       goal_id: goalId ?? null,
       user_id: userId,
       status: 'pending',

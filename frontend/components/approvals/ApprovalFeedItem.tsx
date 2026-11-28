@@ -19,7 +19,8 @@ interface Props {
 export function ApprovalFeedItem({ item, onDecision }: Props) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
-  const [expanded, setExpanded] = useState(false)
+  const isBrowser = item.payload?.__tool_action === 'KERNEL_BROWSER_RUN'
+  const [expanded, setExpanded] = useState(isBrowser)
 
   const handleDecision = async (decision: 'approved' | 'rejected') => {
     if (loading) return
@@ -165,6 +166,16 @@ export function ApprovalFeedItem({ item, onDecision }: Props) {
         </div>
       )}
 
+      {isBrowser && item.execution_result && (
+        <div style={{ marginBottom: 12, fontSize: 12, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+          <strong>Browser execution evidence</strong>
+          <p>{String(item.execution_result.url ?? '')}</p>
+          <p>{String(item.execution_result.title ?? '')}</p>
+          <p>{String(item.execution_result.text ?? item.execution_result.error ?? '')}</p>
+          {item.execution_result.screenshot_available === true && <a href={`/api/approvals/${item.id}/screenshot`} target="_blank" rel="noopener noreferrer">View private screenshot</a>}
+          {typeof item.execution_result.screenshot_warning === 'string' && <p>{item.execution_result.screenshot_warning}</p>}
+        </div>
+      )}
       {/* Footer Info */}
       <div style={{
         display: 'flex',

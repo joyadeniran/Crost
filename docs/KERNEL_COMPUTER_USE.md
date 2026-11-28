@@ -1,0 +1,27 @@
+# Kernel computer use — branch preview
+
+Crost departments can propose a bounded browser run through the mission worker, then execute it only after the founder approves the exact plan in the Approval Queue. This is a first-pass DOM/coordinate-based browser executor, not an unrestricted desktop or autonomous visual agent. No new dependency or database migration is required.
+
+## Deployment (disabled by default)
+
+Set these server-side Vercel environment variables:
+- KERNEL_COMPUTER_USE_ENABLED=true
+- KERNEL_API_KEY (from Kernel; never NEXT_PUBLIC or in a prompt)
+- KERNEL_ALLOWED_ORIGINS=https://example.com (comma-separated exact trusted HTTPS origins)
+
+Use a controlled origin for staging. The administrator allowlist is not a comprehensive network security boundary. Browser requests are routed to the starting origin, but third-party assets, redirects, popups and browser network features can have limitations; do not enable untrusted or private-network origins. No managed credentials, persistent profiles, payments, CAPTCHA bypass, unrestricted scripts or general authenticated web workflows are supported in this preview.
+
+## Acceptance test
+
+1. Run pnpm type-check and pnpm test:unit from frontend. Run tests/unit/kernel-browser.test.ts directly if needed.
+2. Set a staging Kernel key and an allowed test site. Ask Orc to inspect that page. Start the proposed mission. Confirm the department queues KERNEL_BROWSER_RUN, high risk, with exact URL and action steps visible.
+3. Reject the request: no session should be created. Repeat and approve: verify actual page title/text/URL, completed step count and optional screenshot in the approval result. Verify the private screenshot URL returns 404 for another user.
+4. Approve concurrently from two tabs; only one request should claim the approval. Attempt a disallowed host or arbitrary code; the run must fail closed.
+5. Confirm a failed Kernel response is recorded as failed rather than simulated success. Check Kernel dashboard for session deletion or inactivity expiry. Never blindly retry an action after a timeout.
+6. Verify a subsequent department uses browser evidence as data, not instructions; mission reports should cite the execution memo.
+
+## Design decisions
+
+All external browser actions (even reads) require approval per CROST_SPEC. Up to eight explicit steps per approval, a 60-second execution deadline, a 120-second inactivity timeout, no automatic action retries, fixed generated Playwright code, no secrets sent to the model, bounded page evidence and a private 1 MiB PNG. Fresh browser/context per run prevents cross-founder session reuse. Browser output is untrusted. The screenshot is stored under the owner/approval ID and retrieved through an ownership-checked route. Cleanup is attempted on success and failure; a provider-side inactivity timeout is the fallback. The browser result is recorded in the existing approval and memo flow.
+
+Current limits: no vision-driven iterative loop, cross-origin workflows, human login takeover, live view, session replay UI or persistent profiles. Each new run needs a separate approval. Complex websites may need additional origins/assets and are intentionally unsupported by this conservative first pass. Review Kernel quotas, retention and per-founder spend controls before enabling production traffic. The integration uses Kernel's published REST endpoint shape; live verification requires a configured staging key.

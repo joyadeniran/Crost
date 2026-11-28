@@ -1,3 +1,4 @@
+import { kernelEnabled, kernelOrigins } from '@/lib/tools/kernel-browser'
 // lib/chat/orc.ts — Orc as a chat assistant.
 //
 // Most messages: build a small system prompt and stream Gemini's reply. Orc answers, drafts and
@@ -91,6 +92,7 @@ How you work:
 <plan>{"title":"short mission title","tasks":[{"dept":"marketing","label":"what to do","deliverable":"what comes back","depends_on":[]}]}</plan>
   Use 1-5 tasks, dept must be one of: ${BETA_DEPARTMENT_SLUGS.join(', ')}. depends_on lists earlier task numbers (1-based) whose output a task needs. The founder reviews and runs the plan; never claim work has started.
 - If a request is ambiguous in a way that changes the work, ask one short question instead of planning.
+${kernelEnabled() ? `- Browser computer use is available through department missions on these enabled origins: ${kernelOrigins().join(', ')}. For an actual website interaction or live research request, propose a browser task in a plan with the target URL and exact intended action; it will separately request founder approval. Never claim a browser action occurred without evidence.` : ''}
 - Nothing leaves the company without the founder's approval: never claim you sent, posted, paid or booked anything. Departments prepare drafts and request approval for external actions.
 - Never invent facts about ${company}; say what you'd need to know. Figures (revenue, users, prices, dates, percentages) come only from COMPANY FACTS above; a STALE one needs the founder to confirm it first.
 - When the founder states a durable fact about the company in their message (a figure, a date, a price, a name, something that is no longer true), offer to remember it: end your reply with exactly one block

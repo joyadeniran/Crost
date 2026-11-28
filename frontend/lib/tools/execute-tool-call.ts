@@ -1,5 +1,6 @@
 import { createServerSupabaseClient } from "@/lib/supabase";
 import { normalizeToolName } from "@/lib/utils";
+import { KERNEL_ACTION, kernelDepartmentAllowed, validateKernelPlan } from "@/lib/tools/kernel-browser";
 
 export type ToolCallPayload = {
   service: string;
@@ -60,13 +61,15 @@ const CRITICAL_TOOLS = [
  */
 export async function executeToolCall(options: ExecuteOptions) {
   const { userId, departmentId, taskId, goalId, toolCall } = options;
-  const { service, action, params, risk } = toolCall;
+  const { service, action, risk } = toolCall;
+  let { params } = toolCall;
   const supabase = createServerSupabaseClient();
   const fullyQualifiedTool = `${service}.${action}`.toLowerCase();
 
   // 1. Department Permission Guard
   const allowedServices = getAllowedServices(departmentId);
-  if (!allowedServices.includes(service.toLowerCase())) {
+  const isKernel = service.toLowerCase() === "kernel";
+  if (!(isKernel ? kernelDepartmentAllowed(departmentId) : allowedServices.includes(service.toLowerCase()))) {
     return {
       status: "permission_denied",
       service,
@@ -74,7 +77,11 @@ export async function executeToolCall(options: ExecuteOptions) {
     };
   }
 
-  const toolRisk = CRITICAL_TOOLS.includes(fullyQualifiedTool) ? 'critical' : (risk || 'high')
+  if (isKernel) {
+    if (normalizeToolName(fullyQualifiedTool) !== KERNEL_ACTION) throw new Error('Unsupported Kernel action');
+    params = validateKernelPlan(params);
+  }
+  const toolRisk = isKernel ? 'high' : CRITICAL_TOOLS.includes(fullyQualifiedTool) ? 'critical' : (risk || 'high')
 
   // 2. Write the execution skeleton to DB FIRST — always blocked until approved.
   const { data: executionLog, error: execErr } = await supabase
@@ -118,7 +125,7 @@ export async function executeToolCall(options: ExecuteOptions) {
     action_type: 'tool_call',
     action_label: fullyQualifiedTool,
     payload: { ...params, __service: service, __tool_action: normalizeToolName(fullyQualifiedTool) },
-    context: toolCall.reasoning || `Approval required for ${fullyQualifiedTool}`,
+    context: isKernel ? `External browser action — review the exact plan: ${JSON.stringify(params)}` : toolCall.reasoning || `Approval required for ${fullyQualifiedTool}`,
     risk_level: toolRisk,
     status: "pending",
   }).select('id').single();
