@@ -1,0 +1,24 @@
+name: Kernel preview checks
+on:
+  push:
+    branches: [feat/kernel-computer-use]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run type-check
+      - run: npm exec -- vitest run tests/unit/kernel-browser.test.ts tests/unit/approvals-id.test.ts tests/unit/execute-tool-call.test.ts tests/unit/engine-prompt.test.ts
+      - run: npm run test:unit

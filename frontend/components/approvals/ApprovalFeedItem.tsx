@@ -19,22 +19,47 @@ interface Props {
 export function ApprovalFeedItem({ item, onDecision }: Props) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
-  const [expanded, setExpanded] = useState(false)
+  const [decisionError, setDecisionError] = useState<string | null>(null)
+  const isBrowser = item.payload?.__tool_action === 'KERNEL_BROWSER_RUN'
+  const [expanded, setExpanded] = useState(isBrowser)
+  const lease = item.execution_result?.browser_lease as {state?:string;expiresAt?:string}|undefined
+  const [sessionClosed,setSessionClosed] = useState(false)
+  const closeSession = async () => {
+    if (loading) return
+    setLoading(true)
+    setDecisionError(null)
+    try {
+      const res = await fetch('/api/approvals/'+item.id+'/browser',{method:'DELETE'})
+      const body = await res.json().catch(()=>null)
+      if (!res.ok) throw new Error(body?.error || 'Could not close browser')
+      setSessionClosed(true)
+      router.refresh()
+    } catch (error) { setDecisionError(error instanceof Error ? error.message : 'Could not close browser') }
+    finally { setLoading(false) }
+  }
 
   const handleDecision = async (decision: 'approved' | 'rejected') => {
     if (loading) return
     setLoading(true)
+    setDecisionError(null)
     try {
       const res = await fetch(`/api/approvals/${item.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ decision }),
       })
-      if (res.ok) {
-        onDecision?.(item.id, decision)
-        router.refresh()
+      const body = await res.json().catch(() => null)
+      if (!res.ok) {
+        setDecisionError(typeof body?.error === 'string' ? body.error : `Decision failed (HTTP ${res.status})`)
+        return
       }
+      if (body?.execution_status === 'failed') {
+        setDecisionError(typeof body.execution_error === 'string' ? body.execution_error : 'Browser execution failed; inspect the result before retrying')
+      }
+      onDecision?.(item.id, decision)
+      router.refresh()
     } catch (err) {
+      setDecisionError('Could not confirm the decision. Refresh before attempting again.')
       console.error('Decision failed:', err)
     } finally {
       setLoading(false)
@@ -165,6 +190,31 @@ export function ApprovalFeedItem({ item, onDecision }: Props) {
         </div>
       )}
 
+      {decisionError && <p role="alert" style={{ color: 'var(--red)', marginBottom: 12, fontSize: 12 }}>{decisionError}</p>}
+      {isBrowser && item.payload?.analyze_screenshot === true && <p style={{ fontSize: 12, marginBottom: 12 }}>Approval includes sending the captured screenshot to Crost's configured vision model for visual observation.</p>}
+      {isBrowser && item.execution_result && (
+        <div style={{ marginBottom: 12, fontSize: 12, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+          <strong>Browser execution evidence</strong>
+          <p>{String(item.execution_result.url ?? '')}</p>
+          <p>{String(item.execution_result.title ?? '')}</p>
+          <p>{String(item.execution_result.text ?? item.execution_result.error ?? '')}</p>
+          {typeof item.execution_result.http_status === 'number' && <p>HTTP {item.execution_result.http_status}</p>}
+          {typeof item.execution_result.completed_steps === 'number' && <p>Completed actions: {item.execution_result.completed_steps}</p>}
+          {typeof item.execution_result.visual_observation === 'string' && <p><strong>Visual observation (untrusted):</strong> {item.execution_result.visual_observation}</p>}
+          {typeof item.execution_result.vision_warning === 'string' && <p>{item.execution_result.vision_warning}</p>}
+          {typeof item.execution_result.iteration_summary === 'string' && <p>{item.execution_result.iteration_summary}</p>}
+          {typeof item.execution_result.iteration_warning === 'string' && <p>{item.execution_result.iteration_warning}</p>}
+          {typeof item.execution_result.iteration_outcome === 'string' && <p>Iteration: {item.execution_result.iteration_outcome.replaceAll('_',' ')}</p>}
+          {typeof item.execution_result.follow_up_approval_id === 'string' && <p>A new browser action plan is awaiting separate founder approval.</p>}
+          {!sessionClosed && lease && (lease.state==='idle'||lease.state==='handoff') && lease.expiresAt && Date.parse(lease.expiresAt)>Date.now() && <div style={{marginTop:8}}>
+            <p>Browser retained temporarily; closes after provider inactivity or a manual close.</p>
+            {lease.state==='handoff' && <><p>Human-only takeover. The AI cannot resume this browser.</p><a href={'/api/approvals/'+item.id+'/browser'} target="_blank" rel="noopener noreferrer">Open private live browser</a></>}
+            <button type="button" disabled={loading} onClick={closeSession} style={{marginLeft:8}}>Close browser</button>
+          </div>}
+          {item.execution_result.screenshot_available === true && <a href={`/api/approvals/${item.id}/screenshot`} target="_blank" rel="noopener noreferrer">View private screenshot</a>}
+          {typeof item.execution_result.screenshot_warning === 'string' && <p>{item.execution_result.screenshot_warning}</p>}
+        </div>
+      )}
       {/* Footer Info */}
       <div style={{
         display: 'flex',

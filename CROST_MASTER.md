@@ -2276,3 +2276,8 @@ The beta is open signup, so the landing CTA is now a single "Try the beta" butto
 - `lib/gemini-client.ts` `callGemini` (every engine call: department work, plans, reports): asks for `thinkingLevel: 'low'` (Flash-Lite: `'minimal'`), retried on the same model without it if rejected; each call is abandoned after 60s (`GEMINI_CALL_TIMEOUT_MS`, request aborted) so `callLLM` falls back to the next model instead of the task sitting "running".
 - Mission card (`ChatView.tsx` `MissionCard`): pulsing amber dot on "Mission running" and on each working step (shown on phones too), a live "Working · 0:42" timer from `goal_tasks.assigned_at` (ticks locally, no extra polling), and "Orc is writing the mission report…" once every step is done but the goal hasn't closed. `GET /api/goals/[id]/status` now returns `started_at` per step (additive).
 - Tests: `gemini-client.test.ts` +4 (thinking levels, rejected-setting retry, stall timeout, other errors pass through), new `goal-status-route.test.ts` (started_at, owner scoping, 404). 859 unit tests green; `tsc`, lint (changed files), `next build` clean.
+
+
+## Kernel computer-use branch preview — 2026-11-28
+
+**Status:** Feature branch only; not merged or deployed. Validation pending in a configured staging environment. Adds opt-in Kernel browser execution through the existing founder approval flow, exact-origin and department allowlists, bounded action plans, short-lived sessions, private screenshot evidence and mocked lifecycle/policy tests. No schema migration or new dependency. This initial DOM/coordinate executor does not implement a persistent visual agent loop, managed authentication or live takeover. See `docs/KERNEL_COMPUTER_USE.md` for configuration and acceptance checks.
