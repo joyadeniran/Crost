@@ -43,6 +43,7 @@ export async function callGemini(params: {
   systemNote?: string
   temperature?: number
   timeoutMs?: number
+  image?: { mimeType: 'image/png'; data: string }
 }): Promise<{ content: string; tokensUsed: number }> {
   const apiKey = API_KEY()
   if (!apiKey) throw new Error('[gemini-client] GEMINI_API_KEY not set')
@@ -64,7 +65,8 @@ export async function callGemini(params: {
         ...(params.systemNote && { systemInstruction: params.systemNote }),
         generationConfig: { temperature: params.temperature ?? 0.3, maxOutputTokens: 8192, ...extra } as any,
       })
-      const result = await Promise.race([model.generateContent(params.prompt, { signal: ac.signal }), timeout])
+      const input = params.image ? [{ text: params.prompt }, { inlineData: params.image }] : params.prompt
+      const result = await Promise.race([model.generateContent(input, { signal: ac.signal }), timeout])
       return {
         content: result.response.text(),
         tokensUsed: result.response.usageMetadata?.totalTokenCount ?? 0,

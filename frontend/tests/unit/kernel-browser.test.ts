@@ -30,6 +30,16 @@ describe('Kernel browser policy', () => {
     expect(() => validateKernelPlan({...plan,steps:Array(9).fill({action:'scroll',dy:10})})).toThrow()
     expect(planFromApproval({...plan,__tool_action:'KERNEL_BROWSER_RUN',__task_id:'task'})).toEqual(plan)
   })
+  it('requires screenshot capture for explicitly approved vision analysis', () => {
+    expect(() => validateKernelPlan({...plan,analyze_screenshot:true})).toThrow()
+    expect(validateKernelPlan({...plan,capture_screenshot:true,analyze_screenshot:true}).analyze_screenshot).toBe(true)
+  })
+  it('generates an HTTP failure check and bounded accessibility observation', () => {
+    const code = buildBrowserCode(validateKernelPlan(plan))
+    expect(code).toContain('httpStatus >= 400')
+    expect(code).toContain('ariaSnapshot')
+    expect(code).toContain('nth-of-type')
+  })
   it('serializes model text as data', () => {
     const parsed = validateKernelPlan({...plan,steps:[{action:'type',text:'"; throw new Error("injected") //'}]})
     expect(buildBrowserCode(parsed)).toContain('const plan = '+JSON.stringify(parsed)+';')
@@ -43,6 +53,7 @@ describe('Kernel session lifecycle', () => {
     await expect(runKernelBrowser(plan)).resolves.toEqual(evidence)
     expect(fetch).toHaveBeenCalledTimes(3)
     expect(fetch.mock.calls[0][0]).toBe('https://api.onkernel.com/browsers')
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({headless:true,stealth:false,network:{allowed_hosts:['example.com'],private_hosts:[]},telemetry:{enabled:false}})
     expect(fetch.mock.calls[1][0]).toContain('/test-session/playwright/execute')
     expect(fetch.mock.calls[1][1].body).not.toContain('test-key')
     expect(fetch.mock.calls[2][1].method).toBe('DELETE')
