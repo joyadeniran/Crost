@@ -31,3 +31,10 @@ Current limits: no autonomous vision-driven iterative loop, cross-origin workflo
 ## Preview acceptance notes
 
 A provider-level smoke test on 2026-11-29 verified that https://example.com returns HTTP 200, title and visible text, and can capture a PNG. Do not assume a particular h1 exists. This is not an app-level end-to-end result. Preview requires its own DATABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY and matching public Supabase configuration before testing authenticated missions. Never copy production database credentials into an experimental preview by default.
+
+## Retained sessions, bounded continuation, and human takeover
+
+- Normal browser runs remain ephemeral. For an explicitly approved multi-step objective, `session_mode: keep_open` with screenshot capture and visual analysis enables up to three rounds. Each further action requires a separate approval. The final round closes the browser, and an incomplete objective is reported as such.
+- A short-lived signed lease in the existing approval execution_result JSONB binds session ID, exact origin, owner, approval, mission and department. An atomic compare-and-swap consumes the lease once before resuming. Continuation checks the actual page URL before doing anything; state mismatch or uncertain execution fails closed.
+- `session_mode: handoff` retains a headful browser and enables an authenticated owner-only live view. Handoff is terminal for the agent: login is performed directly by the founder, and no AI actions may resume that browser. Live-view capability URLs are fetched on demand from Kernel, not persisted or put into model context. Use Close Browser when finished. The lease is capped at ten minutes for app access and Kernel's inactivity timeout is five minutes; the provider can continue charging an actively used human session until closed.
+- This does not permit arbitrary origin changes, credentials in prompts, unlimited autonomous execution or return-to-agent after human login. Existing database schema is unchanged. Authenticated preview acceptance remains necessary.

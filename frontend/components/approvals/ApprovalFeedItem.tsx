@@ -22,6 +22,21 @@ export function ApprovalFeedItem({ item, onDecision }: Props) {
   const [decisionError, setDecisionError] = useState<string | null>(null)
   const isBrowser = item.payload?.__tool_action === 'KERNEL_BROWSER_RUN'
   const [expanded, setExpanded] = useState(isBrowser)
+  const lease = item.execution_result?.browser_lease as {state?:string;expiresAt?:string}|undefined
+  const [sessionClosed,setSessionClosed] = useState(false)
+  const closeSession = async () => {
+    if (loading) return
+    setLoading(true)
+    setDecisionError(null)
+    try {
+      const res = await fetch('/api/approvals/'+item.id+'/browser',{method:'DELETE'})
+      const body = await res.json().catch(()=>null)
+      if (!res.ok) throw new Error(body?.error || 'Could not close browser')
+      setSessionClosed(true)
+      router.refresh()
+    } catch (error) { setDecisionError(error instanceof Error ? error.message : 'Could not close browser') }
+    finally { setLoading(false) }
+  }
 
   const handleDecision = async (decision: 'approved' | 'rejected') => {
     if (loading) return
@@ -187,6 +202,15 @@ export function ApprovalFeedItem({ item, onDecision }: Props) {
           {typeof item.execution_result.completed_steps === 'number' && <p>Completed actions: {item.execution_result.completed_steps}</p>}
           {typeof item.execution_result.visual_observation === 'string' && <p><strong>Visual observation (untrusted):</strong> {item.execution_result.visual_observation}</p>}
           {typeof item.execution_result.vision_warning === 'string' && <p>{item.execution_result.vision_warning}</p>}
+          {typeof item.execution_result.iteration_summary === 'string' && <p>{item.execution_result.iteration_summary}</p>}
+          {typeof item.execution_result.iteration_warning === 'string' && <p>{item.execution_result.iteration_warning}</p>}
+          {typeof item.execution_result.iteration_outcome === 'string' && <p>Iteration: {item.execution_result.iteration_outcome.replaceAll('_',' ')}</p>}
+          {item.execution_result.follow_up_approval_id && <p>A new browser action plan is awaiting separate founder approval.</p>}
+          {!sessionClosed && lease && (lease.state==='idle'||lease.state==='handoff') && lease.expiresAt && Date.parse(lease.expiresAt)>Date.now() && <div style={{marginTop:8}}>
+            <p>Browser retained temporarily; closes after provider inactivity or a manual close.</p>
+            {lease.state==='handoff' && <><p>Human-only takeover. The AI cannot resume this browser.</p><a href={'/api/approvals/'+item.id+'/browser'} target="_blank" rel="noopener noreferrer">Open private live browser</a></>}
+            <button type="button" disabled={loading} onClick={closeSession} style={{marginLeft:8}}>Close browser</button>
+          </div>}
           {item.execution_result.screenshot_available === true && <a href={`/api/approvals/${item.id}/screenshot`} target="_blank" rel="noopener noreferrer">View private screenshot</a>}
           {typeof item.execution_result.screenshot_warning === 'string' && <p>{item.execution_result.screenshot_warning}</p>}
         </div>
