@@ -380,8 +380,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
           // RESET DEPARTMENT STATUS (Spec §11)
           if (approval.department_id) {
             await supabase.from('departments').update({ 
-              status: 'idle', 
-              current_task: null 
+              status: followUpQueued ? 'awaiting_approval' : 'idle', 
+              ...(followUpQueued ? {} : { current_task: null }) 
             }).eq('id', approval.department_id)
           }
 

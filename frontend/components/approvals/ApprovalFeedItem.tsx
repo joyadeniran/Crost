@@ -205,7 +205,7 @@ export function ApprovalFeedItem({ item, onDecision }: Props) {
           {typeof item.execution_result.iteration_summary === 'string' && <p>{item.execution_result.iteration_summary}</p>}
           {typeof item.execution_result.iteration_warning === 'string' && <p>{item.execution_result.iteration_warning}</p>}
           {typeof item.execution_result.iteration_outcome === 'string' && <p>Iteration: {item.execution_result.iteration_outcome.replaceAll('_',' ')}</p>}
-          {item.execution_result.follow_up_approval_id && <p>A new browser action plan is awaiting separate founder approval.</p>}
+          {typeof item.execution_result.follow_up_approval_id === 'string' && <p>A new browser action plan is awaiting separate founder approval.</p>}
           {!sessionClosed && lease && (lease.state==='idle'||lease.state==='handoff') && lease.expiresAt && Date.parse(lease.expiresAt)>Date.now() && <div style={{marginTop:8}}>
             <p>Browser retained temporarily; closes after provider inactivity or a manual close.</p>
             {lease.state==='handoff' && <><p>Human-only takeover. The AI cannot resume this browser.</p><a href={'/api/approvals/'+item.id+'/browser'} target="_blank" rel="noopener noreferrer">Open private live browser</a></>}

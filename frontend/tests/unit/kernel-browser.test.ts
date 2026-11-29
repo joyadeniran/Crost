@@ -66,6 +66,25 @@ describe('Kernel session lifecycle', () => {
     expect(fetch).toHaveBeenCalledTimes(3)
     expect(fetch.mock.calls[2][1].method).toBe('DELETE')
   })
+  it('retains a headful session only for an explicitly approved handoff', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(response({session_id:'test-session'})).mockResolvedValueOnce(response({success:true,result:evidence}))
+    vi.stubGlobal('fetch',fetch)
+    await expect(runKernelBrowser({...plan,session_mode:'handoff'})).resolves.toMatchObject({retained_session_id:'test-session'})
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({headless:false,timeout_seconds:300})
+  })
+  it('requires a verified session for continuation and closes the final round', async () => {
+    const next = {...plan,resume_from:'11111111-1111-4111-8111-111111111111',session_mode:'ephemeral'}
+    const fetch = vi.fn().mockResolvedValueOnce(response({success:true,result:evidence})).mockResolvedValueOnce(new Response(null,{status:204}))
+    vi.stubGlobal('fetch',fetch)
+    await expect(runKernelBrowser(next)).rejects.toThrow(/verified continuation/)
+    expect(fetch).not.toHaveBeenCalled()
+    await expect(runKernelBrowser(next,{sessionId:'test-session'})).resolves.toEqual(evidence)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetch.mock.calls[0][0]).toContain('/test-session/playwright/execute')
+    expect(JSON.parse(fetch.mock.calls[0][1].body).code).toContain('Browser state changed before approval')
+    expect(fetch.mock.calls[1][1].method).toBe('DELETE')
+  })
   it('does not contact Kernel for an invalid plan', async () => {
     const fetch = vi.fn()
     vi.stubGlobal('fetch',fetch)
